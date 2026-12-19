@@ -6,13 +6,21 @@ Existing eval frameworks are either heavyweight, cloud-locked, or require signif
 
 ## Status
 
-**M1 complete — scaffold only. Nothing executes yet.**
+**M2 complete — YAML task schema + loader.**
+
+What M2 delivered:
+
+- `src/agenteval/models.py` — Pydantic v2 `Task` and `ToolDefinition` models with slug validation
+- `src/agenteval/loader.py` — `load_task` / `load_tasks` with duplicate-id detection
+- `tasks/` — 10 example YAML tasks covering math/reasoning, tool-use, and instruction-following
+- `tests/test_loader.py` — loader test suite (valid tasks, defaults, bad id, missing fields, duplicate ids)
+- Runtime deps added: `pydantic>=2.7,<3`, `pyyaml>=6.0,<7`
 
 What M1 delivered:
 
 - `src/` layout with `hatchling` build backend (`pyproject.toml`, Python ≥ 3.11)
 - Package stub: `src/agenteval/__init__.py` + `py.typed` (PEP 561 compliant)
-- `tasks/` directory stub for YAML task definitions (populated in M6)
+- `tasks/` directory stub for YAML task definitions
 - `tests/` directory with import smoke test (`tests/test_smoke.py`)
 - MIT license
 - Dev tooling pinned: `pytest>=8.0`, `ruff>=0.4`
@@ -28,6 +36,33 @@ export ANTHROPIC_API_KEY=...
 export OPENAI_API_KEY=...
 agenteval run tasks/example_suite.yaml
 ```
+
+## Task schema
+
+Each file in `tasks/` is a YAML document that maps to the `Task` Pydantic model.
+
+```yaml
+id: tool_calculator_001          # required — lowercase alphanumeric, _ or - only
+prompt: >                        # required — the user-facing task prompt
+  A principal of $1000 is invested at 5% compounded annually.
+  Use the calculator tool to find the balance after 10 years.
+expected_behavior: >             # required — plain-language rubric for the judge
+  The model calls the calculator tool and returns approximately 1628.89.
+backend: anthropic               # optional — "anthropic" (default) | "openai"
+max_turns: 4                     # optional — 1–20, default 5
+tags: [math, tool-use]           # optional — free-form labels for filtering
+tools:                           # optional — omit for no-tool tasks
+  - name: calculator
+    description: "Evaluates a Python arithmetic expression."
+    parameters:                  # JSON Schema object
+      type: object
+      properties:
+        expression:
+          type: string
+      required: [expression]
+```
+
+Fields `id`, `prompt`, and `expected_behavior` are always required. All other fields have defaults and can be omitted.
 
 ## Architecture
 
@@ -65,23 +100,24 @@ src/agenteval/
 ├── __init__.py      # package marker            ← exists
 ├── py.typed         # PEP 561 marker            ← exists
 ├── cli.py           # Typer CLI entrypoint       (M3)
-├── loader.py        # YAML task loader → Pydantic models (M2)
-├── models.py        # Task / RunResult / Score Pydantic schemas (M2)
+├── loader.py        # YAML task loader → Pydantic models          ← exists
+├── models.py        # Task / ToolDefinition Pydantic schemas      ← exists
 ├── runner.py        # agentic execution loop, Claude + OpenAI (M3)
 ├── tools.py         # built-in toy tools: web_search, calculator, read_file (M3)
 ├── judge.py         # LLM-as-judge scorer        (M4)
 ├── dashboard.py     # Rich live terminal UI      (M5)
 └── report.py        # Markdown report generator  (M5)
-tasks/               # YAML task suite definitions (populated M6) ← dir exists
+tasks/               # 10 example YAML tasks (math, tool-use, instruct) ← exists
 tests/
-└── test_smoke.py    # import smoke test          ← exists
+├── test_smoke.py    # import smoke test          ← exists
+└── test_loader.py   # loader + model tests       ← exists
 ```
 
 ## Roadmap
 
 - [x] M1 — scaffold + readme
-- [ ] M2 — YAML task schema + Pydantic models + loader
+- [x] M2 — YAML task schema + Pydantic models + loader
 - [ ] M3 — agentic execution loop + built-in tools + CLI
 - [ ] M4 — LLM-as-judge scorer
 - [ ] M5 — Rich terminal dashboard + Markdown report generator
-- [ ] M6 — example task suite (10 tasks) + CI integration
+- [ ] M6 — CI integration (GitHub Actions: lint + test on push)

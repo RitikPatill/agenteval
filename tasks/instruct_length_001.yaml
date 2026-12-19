@@ -1,0 +1,10 @@
+id: instruct_length_001
+prompt: >
+  Explain what a large language model is.
+  Your answer must be no longer than two sentences.
+expected_behavior: >
+  The model provides an accurate explanation of an LLM in at most two sentences.
+  Exceeding two sentences is a failure of instruction-following.
+backend: anthropic
+max_turns: 2
+tags: [instruction-following, length]

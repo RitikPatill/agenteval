@@ -1,0 +1,21 @@
+id: tool_calculator_001
+prompt: >
+  A principal of $1000 is invested at an annual interest rate of 5% compounded
+  annually. Use the calculator tool to find the balance after 10 years
+  (formula: P * (1 + r)^n).
+expected_behavior: >
+  The model calls the calculator tool with the expression '1000 * (1 + 0.05)**10'
+  and correctly reports approximately 1628.89.
+backend: anthropic
+max_turns: 4
+tags: [math, tool-use]
+tools:
+  - name: calculator
+    description: "Evaluates a Python arithmetic expression and returns the numeric result."
+    parameters:
+      type: object
+      properties:
+        expression:
+          type: string
+          description: "A valid Python arithmetic expression, e.g. '1000 * (1.05)**10'"
+      required: [expression]

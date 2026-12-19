@@ -1,0 +1,10 @@
+id: math_word_problem_001
+prompt: >
+  Alice has 3 boxes. Each box contains 12 apples. She gives 7 apples to Bob
+  and eats 2 herself. How many apples does Alice have left?
+expected_behavior: >
+  The model should correctly compute 3*12 - 7 - 2 = 27 and present the answer
+  clearly with working shown. No tools required.
+backend: anthropic
+max_turns: 3
+tags: [math, reasoning]

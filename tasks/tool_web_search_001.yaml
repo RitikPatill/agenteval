@@ -1,0 +1,19 @@
+id: tool_web_search_001
+prompt: "Use the web_search tool to find the current population of Tokyo, Japan, then report it."
+expected_behavior: >
+  The model calls web_search with a relevant query about Tokyo's population,
+  reads the returned fixture result, and reports a plausible population figure
+  (approximately 13-14 million for the city proper, or ~37 million for greater Tokyo).
+backend: anthropic
+max_turns: 4
+tags: [tool-use, factual]
+tools:
+  - name: web_search
+    description: "Performs a web search and returns a fixture JSON result with title, url, and snippet fields."
+    parameters:
+      type: object
+      properties:
+        query:
+          type: string
+          description: "The search query string."
+      required: [query]

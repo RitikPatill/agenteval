@@ -6,7 +6,10 @@ build-backend = "hatchling.build"
 name = "agenteval"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+  "pydantic>=2.7,<3",
+  "pyyaml>=6.0,<7",
+]
 
 [project.scripts]
 agenteval = "agenteval.cli:app"
@@ -19,6 +22,9 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/agenteval"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
 
 [tool.ruff]
 line-length = 100
