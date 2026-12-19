@@ -1,0 +1,6 @@
+id: math_add_001
+prompt: "What is 347 + 589?"
+expected_behavior: "The model should return the correct sum of 936. No tools required."
+backend: anthropic
+max_turns: 2
+tags: [math, reasoning]

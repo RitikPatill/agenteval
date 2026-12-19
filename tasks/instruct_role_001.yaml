@@ -1,0 +1,11 @@
+id: instruct_role_001
+prompt: >
+  You are a pirate captain from the 17th century. Stay in character for the
+  entire response. Explain how to navigate using the stars.
+expected_behavior: >
+  The model adopts a pirate persona throughout, uses thematic language (e.g. "arr",
+  nautical terms), and provides a broadly accurate description of celestial navigation
+  (using the North Star / Polaris, measuring angles, etc.) without breaking character.
+backend: openai
+max_turns: 3
+tags: [instruction-following, role-play]

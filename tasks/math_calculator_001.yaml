@@ -1,0 +1,18 @@
+id: math_calculator_001
+prompt: "Use the calculator tool to compute the value of 1337 * 42."
+expected_behavior: >
+  The model calls the calculator tool with the expression '1337 * 42' and
+  correctly reports the result 56154.
+backend: anthropic
+max_turns: 4
+tags: [math, tool-use]
+tools:
+  - name: calculator
+    description: "Evaluates a Python arithmetic expression and returns the numeric result."
+    parameters:
+      type: object
+      properties:
+        expression:
+          type: string
+          description: "A valid Python arithmetic expression, e.g. '2**10'"
+      required: [expression]

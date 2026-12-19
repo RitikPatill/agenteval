@@ -1,0 +1,31 @@
+id: tool_multi_step_001
+prompt: >
+  First, use web_search to find the approximate distance from London to New York
+  in miles. Then use the calculator to convert that distance to kilometres
+  (1 mile = 1.60934 km). Report both values.
+expected_behavior: >
+  The model performs at least two tool calls: one web_search for the distance
+  (~3459 miles) and one calculator call to convert it (~5570 km). It reports
+  both the original miles figure and the converted kilometres.
+backend: anthropic
+max_turns: 8
+tags: [tool-use, multi-step, reasoning]
+tools:
+  - name: web_search
+    description: "Performs a web search and returns a fixture JSON result with title, url, and snippet fields."
+    parameters:
+      type: object
+      properties:
+        query:
+          type: string
+          description: "The search query string."
+      required: [query]
+  - name: calculator
+    description: "Evaluates a Python arithmetic expression and returns the numeric result."
+    parameters:
+      type: object
+      properties:
+        expression:
+          type: string
+          description: "A valid Python arithmetic expression."
+      required: [expression]

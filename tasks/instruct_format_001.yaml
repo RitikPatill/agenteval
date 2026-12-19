@@ -1,0 +1,11 @@
+id: instruct_format_001
+prompt: >
+  List the three main causes of the First World War.
+  Your response MUST be formatted as a Markdown bullet list (each item starts with "- ").
+expected_behavior: >
+  The model's response contains exactly three bullet points beginning with "- ",
+  covering causes such as nationalism, imperialism, militarism, or the alliance system.
+  The response must not use numbered lists or prose paragraphs.
+backend: anthropic
+max_turns: 2
+tags: [instruction-following, format]
