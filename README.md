@@ -6,7 +6,17 @@ Existing eval frameworks are either heavyweight, cloud-locked, or require signif
 
 ## Status
 
-**M2 complete — YAML task schema + loader.**
+**M3 complete — agentic execution loop + built-in tools.**
+
+What M3 delivered:
+
+- `src/agenteval/runner.py` — `run_task(task) -> Transcript`; multi-turn tool-call loop for both Anthropic and OpenAI backends
+- `src/agenteval/tools.py` — `calculator` (AST-safe, no `eval()`), `web_search` (returns fixture JSON), `read_file` (sandboxed to `fixtures/`)
+- `src/agenteval/models.py` — `Turn` and `Transcript` dataclasses appended
+- `fixtures/sample.txt` — short description file readable by `read_file` tool
+- `fixtures/web_search_results.json` — canned results returned by `web_search` tool
+- `tests/test_runner.py` — tool unit tests + mocked runner integration tests
+- Runtime deps added: `anthropic>=0.40,<1`, `openai>=1.50,<2`
 
 What M2 delivered:
 
@@ -99,25 +109,29 @@ Files without a milestone annotation exist now. All others are planned stubs.
 src/agenteval/
 ├── __init__.py      # package marker            ← exists
 ├── py.typed         # PEP 561 marker            ← exists
-├── cli.py           # Typer CLI entrypoint       (M3)
+├── cli.py           # Typer CLI entrypoint       (M5)
 ├── loader.py        # YAML task loader → Pydantic models          ← exists
 ├── models.py        # Task / ToolDefinition Pydantic schemas      ← exists
-├── runner.py        # agentic execution loop, Claude + OpenAI (M3)
-├── tools.py         # built-in toy tools: web_search, calculator, read_file (M3)
+├── runner.py        # agentic execution loop, Claude + OpenAI     ← exists
+├── tools.py         # built-in toy tools: web_search, calculator, read_file  ← exists
 ├── judge.py         # LLM-as-judge scorer        (M4)
 ├── dashboard.py     # Rich live terminal UI      (M5)
 └── report.py        # Markdown report generator  (M5)
 tasks/               # 10 example YAML tasks (math, tool-use, instruct) ← exists
+fixtures/
+├── sample.txt                # readable by read_file tool              ← exists
+└── web_search_results.json   # canned results returned by web_search   ← exists
 tests/
 ├── test_smoke.py    # import smoke test          ← exists
-└── test_loader.py   # loader + model tests       ← exists
+├── test_loader.py   # loader + model tests       ← exists
+└── test_runner.py   # tool unit tests + mocked runner integration tests ← exists
 ```
 
 ## Roadmap
 
 - [x] M1 — scaffold + readme
 - [x] M2 — YAML task schema + Pydantic models + loader
-- [ ] M3 — agentic execution loop + built-in tools + CLI
+- [x] M3 — agentic execution loop + built-in tools
 - [ ] M4 — LLM-as-judge scorer
 - [ ] M5 — Rich terminal dashboard + Markdown report generator
 - [ ] M6 — CI integration (GitHub Actions: lint + test on push)
