@@ -6,4 +6,5 @@ build/
 *.egg-info/
 .env
 eval_report_*.md
+results_*.json
 *.gif

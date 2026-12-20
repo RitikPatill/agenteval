@@ -27,3 +27,25 @@ class Task(BaseModel):
         if not re.fullmatch(r"[a-z0-9_-]+", self.id):
             raise ValueError("task id must be lowercase alphanumeric + _ or -")
         return self
+
+
+class TurnRecord(BaseModel):
+    role: str                        # "user" | "assistant" | "tool"
+    content: str
+    tool_name: str | None = None
+
+
+class Transcript(BaseModel):
+    task_id: str
+    turns: list[TurnRecord] = Field(default_factory=list)
+
+
+class EvalResult(BaseModel):
+    task_id: str
+    backend: str
+    tags: list[str] = Field(default_factory=list)
+    score: int = Field(ge=1, le=5)   # judge score
+    reason: str                      # judge explanation
+    passed: bool                     # score >= 3
+    transcript: Transcript
+    duration_seconds: float
