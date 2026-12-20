@@ -1,0 +1,22 @@
+[
+  {
+    "title": "Tokyo - Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Tokyo",
+    "snippet": "Tokyo's population is approximately 13.96 million in the city proper, making it one of the most populous cities in the world."
+  },
+  {
+    "title": "London to New York distance - DistanceCalc",
+    "url": "https://www.distancecalculator.net/from-london-to-new-york",
+    "snippet": "The distance from London to New York is approximately 3,459 miles (5,570 km) as the crow flies."
+  },
+  {
+    "title": "AgentEval project",
+    "url": "https://github.com/example/agenteval",
+    "snippet": "AgentEval is a local-first harness for evaluating LLM agents on custom task suites. One pip install, two env vars, run your first benchmark in under a minute."
+  },
+  {
+    "title": "World population clock - Worldometers",
+    "url": "https://www.worldometers.info/world-population/",
+    "snippet": "Current world population is approximately 8.1 billion people as of 2024."
+  }
+]
