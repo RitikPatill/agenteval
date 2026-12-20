@@ -6,7 +6,15 @@ Existing eval frameworks are either heavyweight, cloud-locked, or require signif
 
 ## Status
 
-**M3 complete — agentic execution loop + built-in tools.**
+**M4 complete — LLM-as-judge scorer + CLI entrypoint.**
+
+What M4 delivered:
+
+- `src/agenteval/judge.py` — `EvalJudge` class: takes a `Transcript` + rubric, calls an LLM (default `gpt-4o-mini`), returns `JudgeResult(score, reason)`
+- `src/agenteval/cli.py` — `agenteval run` Typer entrypoint with `--tasks-dir` and `--judge-model` flags
+- `src/agenteval/models.py` — `JudgeResult` dataclass added (`score: int`, `reason: str`, `task_id`, `error`)
+- `tests/test_judge.py` — 6 unit tests covering valid score, bad JSON, API error, Anthropic branch, transcript formatting, and CLI `--help`
+- Runtime dep added: `typer>=0.12,<1`
 
 What M3 delivered:
 
@@ -44,7 +52,12 @@ git clone <repo>
 pip install -e ".[dev]"
 export ANTHROPIC_API_KEY=...
 export OPENAI_API_KEY=...
-agenteval run tasks/example_suite.yaml
+
+# run all tasks in tasks/ and score with the default judge (gpt-4o-mini)
+agenteval run
+
+# override task directory or judge model
+agenteval run --tasks-dir path/to/tasks --judge-model claude-haiku-4-5-20251001
 ```
 
 ## Task schema
@@ -109,12 +122,12 @@ Files without a milestone annotation exist now. All others are planned stubs.
 src/agenteval/
 ├── __init__.py      # package marker            ← exists
 ├── py.typed         # PEP 561 marker            ← exists
-├── cli.py           # Typer CLI entrypoint       (M5)
+├── cli.py           # Typer CLI entrypoint                        ← exists
 ├── loader.py        # YAML task loader → Pydantic models          ← exists
 ├── models.py        # Task / ToolDefinition Pydantic schemas      ← exists
 ├── runner.py        # agentic execution loop, Claude + OpenAI     ← exists
 ├── tools.py         # built-in toy tools: web_search, calculator, read_file  ← exists
-├── judge.py         # LLM-as-judge scorer        (M4)
+├── judge.py         # LLM-as-judge scorer                         ← exists
 ├── dashboard.py     # Rich live terminal UI      (M5)
 └── report.py        # Markdown report generator  (M5)
 tasks/               # 10 example YAML tasks (math, tool-use, instruct) ← exists
@@ -124,7 +137,8 @@ fixtures/
 tests/
 ├── test_smoke.py    # import smoke test          ← exists
 ├── test_loader.py   # loader + model tests       ← exists
-└── test_runner.py   # tool unit tests + mocked runner integration tests ← exists
+├── test_runner.py   # tool unit tests + mocked runner integration tests ← exists
+└── test_judge.py    # judge unit tests with mocked API responses   ← exists
 ```
 
 ## Roadmap
@@ -132,6 +146,6 @@ tests/
 - [x] M1 — scaffold + readme
 - [x] M2 — YAML task schema + Pydantic models + loader
 - [x] M3 — agentic execution loop + built-in tools
-- [ ] M4 — LLM-as-judge scorer
+- [x] M4 — LLM-as-judge scorer
 - [ ] M5 — Rich terminal dashboard + Markdown report generator
 - [ ] M6 — CI integration (GitHub Actions: lint + test on push)

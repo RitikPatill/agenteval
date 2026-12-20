@@ -46,3 +46,11 @@ class Transcript:
     final_response: str = ""
     tool_calls_made: int = 0
     error: str | None = None
+
+
+@dataclass
+class JudgeResult:
+    score: int        # 1–5; 0 means evaluation machinery failed
+    reason: str       # LLM explanation
+    task_id: str = ""
+    error: str | None = None
