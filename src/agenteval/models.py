@@ -27,3 +27,30 @@ class Task(BaseModel):
         if not re.fullmatch(r"[a-z0-9_-]+", self.id):
             raise ValueError("task id must be lowercase alphanumeric + _ or -")
         return self
+
+
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Turn:
+    role: str      # "user" | "assistant" | "tool_result"
+    content: str   # human-readable serialisation of this turn
+
+
+@dataclass
+class Transcript:
+    task_id: str
+    backend: str
+    turns: list[Turn] = field(default_factory=list)
+    final_response: str = ""
+    tool_calls_made: int = 0
+    error: str | None = None
+
+
+@dataclass
+class JudgeResult:
+    score: int        # 1–5; 0 means evaluation machinery failed
+    reason: str       # LLM explanation
+    task_id: str = ""
+    error: str | None = None

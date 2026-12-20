@@ -1,0 +1,7 @@
+AgentEval is a lightweight, local-first harness for evaluating LLM agents on custom task suites.
+You write benchmark tasks in plain YAML — each task has a prompt, optional tool definitions,
+and a grading rubric. AgentEval runs each task through an agentic loop, supporting both
+Anthropic (Claude tool-use) and OpenAI (function calling) backends. A second LLM call acts
+as judge, scoring each run on correctness, helpfulness, and instruction-following. Results
+appear in a live Rich terminal dashboard and are written to a Markdown report suitable for
+embedding in a README or CI pipeline summary.
