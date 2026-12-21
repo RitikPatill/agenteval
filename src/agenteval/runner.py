@@ -1,149 +1,183 @@
-"""Agentic execution runner.
-
-Stub implementation for M5: returns deterministic fixture transcripts when
-AGENTEVAL_STUB=1. Full multi-turn tool loop is wired in M3.
-"""
 from __future__ import annotations
 
-import os
-import time
+import json
 
-from agenteval.models import Task, Transcript, TurnRecord
+import anthropic
+import openai
+
+from agenteval.models import Task, Transcript, Turn
+from agenteval.tools import TOOL_REGISTRY
+
+DEFAULT_ANTHROPIC_MODEL = "claude-haiku-4-5-20251001"
+DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
 
 
-class AgentRunner:
-    def __init__(self, task: Task) -> None:
-        self.task = task
+def _dispatch(tool_name: str, tool_input: dict) -> str:
+    fn = TOOL_REGISTRY.get(tool_name)
+    if fn is None:
+        return f"Error: unknown tool {tool_name!r}"
+    try:
+        return fn(tool_input)
+    except Exception as exc:
+        return f"Error: {exc}"
 
-    def run(self) -> Transcript:
-        if os.getenv("AGENTEVAL_STUB"):
-            return self._stub_transcript()
-        return self._real_run()
 
-    def _stub_transcript(self) -> Transcript:
-        turns = [
-            TurnRecord(role="user", content=self.task.prompt),
-            TurnRecord(role="assistant", content="I'll help with that. Let me think..."),
-            TurnRecord(role="assistant", content="Based on my analysis, the answer is 42."),
-        ]
-        # Add a tool turn if the task has tools
-        if self.task.tools:
-            tool = self.task.tools[0]
-            turns.insert(2, TurnRecord(role="tool", content='{"result": "42"}', tool_name=tool.name))
-        return Transcript(task_id=self.task.id, turns=turns)
+def _run_anthropic(task: Task) -> Transcript:
+    transcript = Transcript(task_id=task.id, backend="anthropic")
 
-    def _real_run(self) -> Transcript:
-        if self.task.backend == "anthropic":
-            return self._run_anthropic()
-        return self._run_openai()
+    tools = [
+        {
+            "name": t.name,
+            "description": t.description,
+            "input_schema": t.parameters,
+        }
+        for t in task.tools
+    ]
 
-    def _run_anthropic(self) -> Transcript:
-        import anthropic  # lazy import
+    messages: list[dict] = [{"role": "user", "content": task.prompt}]
+    transcript.turns.append(Turn(role="user", content=task.prompt))
 
-        client = anthropic.Anthropic()
-        turns: list[TurnRecord] = [TurnRecord(role="user", content=self.task.prompt)]
+    client = anthropic.Anthropic()
 
-        messages: list[dict] = [{"role": "user", "content": self.task.prompt}]
-        tools = [
-            {
-                "name": t.name,
-                "description": t.description,
-                "input_schema": t.parameters,
-            }
-            for t in self.task.tools
-        ]
-
-        from agenteval.tools import TOOL_REGISTRY
-
-        for _ in range(self.task.max_turns):
-            kwargs: dict = {"model": "claude-haiku-4-5-20251001", "max_tokens": 1024, "messages": messages}
+    try:
+        for _ in range(task.max_turns):
+            kwargs: dict = dict(
+                model=DEFAULT_ANTHROPIC_MODEL,
+                max_tokens=1024,
+                messages=messages,
+            )
             if tools:
                 kwargs["tools"] = tools
+
             response = client.messages.create(**kwargs)
 
-            assistant_text = ""
-            tool_uses = []
-            for block in response.content:
-                if hasattr(block, "text"):
-                    assistant_text += block.text
-                elif block.type == "tool_use":
-                    tool_uses.append(block)
+            # Serialise assistant turn
+            assistant_content_str = " | ".join(
+                (block.text if hasattr(block, "text") else f"[tool_use: {block.name}]")
+                for block in response.content
+            )
+            transcript.turns.append(Turn(role="assistant", content=assistant_content_str))
 
-            if assistant_text:
-                turns.append(TurnRecord(role="assistant", content=assistant_text))
-            messages.append({"role": "assistant", "content": response.content})
-
-            if response.stop_reason != "tool_use" or not tool_uses:
+            if response.stop_reason != "tool_use":
+                # Extract text from final response
+                for block in response.content:
+                    if hasattr(block, "text"):
+                        transcript.final_response = block.text
+                        break
                 break
 
+            # Process tool calls
             tool_results = []
-            for tu in tool_uses:
-                fn = TOOL_REGISTRY.get(tu.name)
-                if fn is None:
-                    result_content = f"Unknown tool: {tu.name}"
-                else:
-                    try:
-                        result_content = fn(tu.input)
-                    except Exception as exc:
-                        result_content = f"Error: {exc}"
-                turns.append(TurnRecord(role="tool", content=result_content, tool_name=tu.name))
-                tool_results.append({"type": "tool_result", "tool_use_id": tu.id, "content": result_content})
+            for block in response.content:
+                if block.type == "tool_use":
+                    result = _dispatch(block.name, block.input)
+                    transcript.tool_calls_made += 1
+                    transcript.turns.append(
+                        Turn(role="tool_result", content=f"{block.name}({block.input}) -> {result}")
+                    )
+                    tool_results.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": result,
+                    })
 
+            # Append assistant message and tool results as a user message
+            messages.append({"role": "assistant", "content": response.content})
             messages.append({"role": "user", "content": tool_results})
 
-        return Transcript(task_id=self.task.id, turns=turns)
+        # If loop exhausted without breaking, try to find last assistant text
+        if not transcript.final_response:
+            for turn in reversed(transcript.turns):
+                if turn.role == "assistant" and not turn.content.startswith("[tool_use"):
+                    transcript.final_response = turn.content
+                    break
 
-    def _run_openai(self) -> Transcript:
-        import openai  # lazy import
+    except Exception as exc:
+        transcript.error = str(exc)
 
-        client = openai.OpenAI()
-        turns: list[TurnRecord] = [TurnRecord(role="user", content=self.task.prompt)]
+    return transcript
 
-        messages: list[dict] = [{"role": "user", "content": self.task.prompt}]
-        tools = [
-            {
-                "type": "function",
-                "function": {
-                    "name": t.name,
-                    "description": t.description,
-                    "parameters": t.parameters,
-                },
-            }
-            for t in self.task.tools
-        ]
 
-        from agenteval.tools import TOOL_REGISTRY
-        import json
+def _run_openai(task: Task) -> Transcript:
+    transcript = Transcript(task_id=task.id, backend="openai")
 
-        for _ in range(self.task.max_turns):
-            kwargs: dict = {"model": "gpt-4o-mini", "messages": messages}
+    tools = [
+        {
+            "type": "function",
+            "function": {
+                "name": t.name,
+                "description": t.description,
+                "parameters": t.parameters,
+            },
+        }
+        for t in task.tools
+    ]
+
+    messages: list[dict] = [{"role": "user", "content": task.prompt}]
+    transcript.turns.append(Turn(role="user", content=task.prompt))
+
+    client = openai.OpenAI()
+
+    try:
+        for _ in range(task.max_turns):
+            kwargs: dict = dict(
+                model=DEFAULT_OPENAI_MODEL,
+                messages=messages,
+            )
             if tools:
                 kwargs["tools"] = tools
+
             response = client.chat.completions.create(**kwargs)
-            msg = response.choices[0].message
+            choice = response.choices[0]
+            msg = choice.message
 
-            if msg.content:
-                turns.append(TurnRecord(role="assistant", content=msg.content))
+            # Serialise assistant turn
+            assistant_text = msg.content or ""
+            if msg.tool_calls:
+                tool_names = ", ".join(tc.function.name for tc in msg.tool_calls)
+                assistant_text = f"{assistant_text} [tool_calls: {tool_names}]".strip()
+            transcript.turns.append(Turn(role="assistant", content=assistant_text))
 
-            messages.append(msg)
-
-            if not msg.tool_calls:
+            if choice.finish_reason == "stop":
+                transcript.final_response = msg.content or ""
                 break
 
-            tool_results = []
-            for tc in msg.tool_calls:
-                fn = TOOL_REGISTRY.get(tc.function.name)
-                params = json.loads(tc.function.arguments)
-                if fn is None:
-                    result_content = f"Unknown tool: {tc.function.name}"
-                else:
-                    try:
-                        result_content = fn(params)
-                    except Exception as exc:
-                        result_content = f"Error: {exc}"
-                turns.append(TurnRecord(role="tool", content=result_content, tool_name=tc.function.name))
-                tool_results.append({"role": "tool", "tool_call_id": tc.id, "content": result_content})
+            if choice.finish_reason == "tool_calls" and msg.tool_calls:
+                # Append assistant message (must include tool_calls)
+                messages.append(msg)
 
-            messages.extend(tool_results)
+                for tc in msg.tool_calls:
+                    result = _dispatch(tc.function.name, json.loads(tc.function.arguments))
+                    transcript.tool_calls_made += 1
+                    transcript.turns.append(
+                        Turn(
+                            role="tool_result",
+                            content=f"{tc.function.name}({tc.function.arguments}) -> {result}",
+                        )
+                    )
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": tc.id,
+                        "content": result,
+                    })
 
-        return Transcript(task_id=self.task.id, turns=turns)
+        # If loop exhausted without final_response, use last assistant text
+        if not transcript.final_response:
+            for turn in reversed(transcript.turns):
+                if turn.role == "assistant":
+                    transcript.final_response = turn.content
+                    break
+
+    except Exception as exc:
+        transcript.error = str(exc)
+
+    return transcript
+
+
+def run_task(task: Task) -> Transcript:
+    if task.backend == "anthropic":
+        return _run_anthropic(task)
+    elif task.backend == "openai":
+        return _run_openai(task)
+    else:
+        raise ValueError(f"Unknown backend: {task.backend!r}")

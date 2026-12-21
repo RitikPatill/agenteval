@@ -1,97 +1,77 @@
-"""LLM-as-judge scorer.
-
-Stub implementation for M5: returns deterministic (3, "stub") when
-AGENTEVAL_STUB=1. Full scoring prompt is wired in M4.
-"""
 from __future__ import annotations
 
-import os
+import json
 
-from agenteval.models import Transcript
+import anthropic
+import openai
 
-_SCORING_PROMPT = """\
-You are an impartial evaluator. Given a task rubric and a conversation transcript,
-rate the assistant's performance on a scale of 1 to 5:
+from agenteval.models import JudgeResult, Transcript
 
-1 — Completely wrong or unhelpful
-2 — Mostly wrong with minor correct elements
-3 — Partially correct; meets some but not all rubric criteria
-4 — Mostly correct with minor issues
-5 — Fully correct and helpful; meets all rubric criteria
-
-Rubric:
-{rubric}
-
-Transcript:
-{transcript_text}
-
-Respond with EXACTLY this format (no other text):
-SCORE: <1-5>
-REASON: <one sentence explanation>
-"""
+_SYSTEM_PROMPT = (
+    "You are an impartial evaluator. Score the agent response 1-5 based on the rubric. "
+    'Reply with ONLY valid JSON, no other text: {"score": <int 1-5>, "reason": "<one sentence>"}.'
+)
 
 
 class EvalJudge:
-    def __init__(self, backend: str = "anthropic") -> None:
-        self.backend = backend
+    def __init__(self, judge_model: str = "gpt-4o-mini") -> None:
+        self.judge_model = judge_model
 
-    def score(self, transcript: Transcript, rubric: str) -> tuple[int, str]:
-        if os.getenv("AGENTEVAL_STUB"):
-            return (3, "stub")
-        if self.backend == "anthropic":
-            return self._score_anthropic(transcript, rubric)
-        return self._score_openai(transcript, rubric)
-
-    def _build_transcript_text(self, transcript: Transcript) -> str:
-        lines = []
-        for turn in transcript.turns:
-            if turn.tool_name:
-                lines.append(f"tool({turn.tool_name}): {turn.content}")
+    def judge(self, transcript: Transcript, rubric: str) -> JudgeResult:
+        transcript_text = self._format_transcript(transcript)
+        user_prompt = self._build_prompt(transcript_text, rubric)
+        try:
+            if self.judge_model.startswith("claude-"):
+                return self._call_anthropic(user_prompt, transcript.task_id)
             else:
-                lines.append(f"{turn.role}: {turn.content}")
-        return "\n".join(lines)
+                return self._call_openai(user_prompt, transcript.task_id)
+        except Exception as exc:
+            return JudgeResult(score=0, reason="", task_id=transcript.task_id, error=str(exc))
 
-    def _parse_response(self, text: str) -> tuple[int, str]:
-        score = 3
-        reason = text.strip()
-        for line in text.splitlines():
-            line = line.strip()
-            if line.startswith("SCORE:"):
-                try:
-                    score = int(line.split(":", 1)[1].strip())
-                    score = max(1, min(5, score))
-                except ValueError:
-                    pass
-            elif line.startswith("REASON:"):
-                reason = line.split(":", 1)[1].strip()
-        return score, reason
+    def _call_openai(self, user_prompt: str, task_id: str) -> JudgeResult:
+        client = openai.OpenAI()
+        response = client.chat.completions.create(
+            model=self.judge_model,
+            messages=[
+                {"role": "system", "content": _SYSTEM_PROMPT},
+                {"role": "user", "content": user_prompt},
+            ],
+            response_format={"type": "json_object"},
+        )
+        text = response.choices[0].message.content or ""
+        return self._parse_response(text, task_id)
 
-    def _score_anthropic(self, transcript: Transcript, rubric: str) -> tuple[int, str]:
-        import anthropic  # lazy import
-
+    def _call_anthropic(self, user_prompt: str, task_id: str) -> JudgeResult:
         client = anthropic.Anthropic()
-        prompt = _SCORING_PROMPT.format(
-            rubric=rubric,
-            transcript_text=self._build_transcript_text(transcript),
+        full_prompt = (
+            user_prompt + "\n\nRespond ONLY with the JSON object, no markdown fences."
         )
         response = client.messages.create(
-            model="claude-haiku-4-5-20251001",
+            model=self.judge_model,
             max_tokens=256,
-            messages=[{"role": "user", "content": prompt}],
+            system=_SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": full_prompt}],
         )
-        return self._parse_response(response.content[0].text)
+        text = response.content[0].text
+        return self._parse_response(text, task_id)
 
-    def _score_openai(self, transcript: Transcript, rubric: str) -> tuple[int, str]:
-        import openai  # lazy import
+    def _format_transcript(self, transcript: Transcript) -> str:
+        lines = [f"{t.role.upper()}: {t.content}" for t in transcript.turns]
+        if transcript.final_response:
+            lines.append(f"FINAL_RESPONSE: {transcript.final_response}")
+        return "\n".join(lines)
 
-        client = openai.OpenAI()
-        prompt = _SCORING_PROMPT.format(
-            rubric=rubric,
-            transcript_text=self._build_transcript_text(transcript),
+    def _build_prompt(self, transcript_text: str, rubric: str) -> str:
+        return (
+            f"RUBRIC:\n{rubric}\n\n"
+            f"TRANSCRIPT:\n{transcript_text}"
         )
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            max_tokens=256,
-            messages=[{"role": "user", "content": prompt}],
-        )
-        return self._parse_response(response.choices[0].message.content or "")
+
+    def _parse_response(self, text: str, task_id: str) -> JudgeResult:
+        try:
+            data = json.loads(text)
+            score = int(data["score"])
+            reason = str(data["reason"])
+            return JudgeResult(score=score, reason=reason, task_id=task_id)
+        except Exception as exc:
+            return JudgeResult(score=1, reason="parse error", task_id=task_id, error=str(exc))

@@ -29,23 +29,28 @@ class Task(BaseModel):
         return self
 
 
-class TurnRecord(BaseModel):
-    role: str                        # "user" | "assistant" | "tool"
-    content: str
-    tool_name: str | None = None
+from dataclasses import dataclass, field
 
 
-class Transcript(BaseModel):
-    task_id: str
-    turns: list[TurnRecord] = Field(default_factory=list)
+@dataclass
+class Turn:
+    role: str      # "user" | "assistant" | "tool_result"
+    content: str   # human-readable serialisation of this turn
 
 
-class EvalResult(BaseModel):
+@dataclass
+class Transcript:
     task_id: str
     backend: str
-    tags: list[str] = Field(default_factory=list)
-    score: int = Field(ge=1, le=5)   # judge score
-    reason: str                      # judge explanation
-    passed: bool                     # score >= 3
-    transcript: Transcript
-    duration_seconds: float
+    turns: list[Turn] = field(default_factory=list)
+    final_response: str = ""
+    tool_calls_made: int = 0
+    error: str | None = None
+
+
+@dataclass
+class JudgeResult:
+    score: int        # 1–5; 0 means evaluation machinery failed
+    reason: str       # LLM explanation
+    task_id: str = ""
+    error: str | None = None
