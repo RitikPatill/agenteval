@@ -6,6 +6,7 @@ Existing eval frameworks are either heavyweight, cloud-locked, or require signif
 
 ## Status
 
+**M5 complete — Rich terminal dashboard + Markdown report.**
 **M4 complete — LLM-as-judge scorer + CLI entrypoint.**
 
 What M4 delivered:
@@ -26,22 +27,21 @@ What M3 delivered:
 - `tests/test_runner.py` — tool unit tests + mocked runner integration tests
 - Runtime deps added: `anthropic>=0.40,<1`, `openai>=1.50,<2`
 
-What M2 delivered:
+What M5 delivered:
 
-- `src/agenteval/models.py` — Pydantic v2 `Task` and `ToolDefinition` models with slug validation
-- `src/agenteval/loader.py` — `load_task` / `load_tasks` with duplicate-id detection
-- `tasks/` — 10 example YAML tasks covering math/reasoning, tool-use, and instruction-following
-- `tests/test_loader.py` — loader test suite (valid tasks, defaults, bad id, missing fields, duplicate ids)
-- Runtime deps added: `pydantic>=2.7,<3`, `pyyaml>=6.0,<7`
+- `src/agenteval/dashboard.py` — `run_suite()`: Rich Live display (spinner, per-task row, pass/fail badge, score; final summary table)
+- `src/agenteval/report.py` — `generate_report()`: writes `eval_report_<timestamp>.md` with score table, per-task transcript excerpts, and judge reasons
+- `src/agenteval/cli.py` — `agenteval report <results.json>` subcommand; `--save` flag on `agenteval run`
+- `tests/test_dashboard.py` — dashboard correctness tests (all stubbed, no API keys needed)
+- `tests/test_report.py` — report content and CLI subcommand tests
+- Runtime dep added: `rich>=13.7,<14`
 
-What M1 delivered:
+Earlier milestones:
 
-- `src/` layout with `hatchling` build backend (`pyproject.toml`, Python ≥ 3.11)
-- Package stub: `src/agenteval/__init__.py` + `py.typed` (PEP 561 compliant)
-- `tasks/` directory stub for YAML task definitions
-- `tests/` directory with import smoke test (`tests/test_smoke.py`)
-- MIT license
-- Dev tooling pinned: `pytest>=8.0`, `ruff>=0.4`
+- **M4** — LLM-as-judge scorer (`judge.py`; 1–5 score, structured reason, `AGENTEVAL_STUB=1` guard)
+- **M3** — agentic execution loop, built-in tools, CLI `run` subcommand (`runner.py`, `tools.py`, `cli.py`; deps: `typer`, `anthropic`, `openai`)
+- **M2** — YAML task schema + Pydantic loader (`models.py`, `loader.py`, 10 example tasks; deps: `pydantic`, `pyyaml`)
+- **M1** — project scaffold (`pyproject.toml`, `hatchling`, `py.typed`, `pytest`, `ruff`)
 
 ## Install
 
@@ -52,6 +52,26 @@ git clone <repo>
 pip install -e ".[dev]"
 export ANTHROPIC_API_KEY=...
 export OPENAI_API_KEY=...
+agenteval run tasks/
+```
+
+## Usage
+
+```bash
+# Run all tasks in tasks/ with live dashboard, save results JSON
+agenteval run tasks/
+
+# Use a specific backend
+agenteval run tasks/ --backend openai --judge-backend openai
+
+# Save results to a custom path
+agenteval run tasks/ --save my_results.json
+
+# Generate a Markdown report from a previous run
+agenteval report results_20241220_120000.json
+
+# Run without real API keys (stub mode for CI / testing)
+AGENTEVAL_STUB=1 agenteval run tasks/
 
 # run all tasks in tasks/ and score with the default judge (gpt-4o-mini)
 agenteval run
@@ -116,10 +136,25 @@ Fields `id`, `prompt`, and `expected_behavior` are always required. All other fi
 
 ## Project layout
 
-Files without a milestone annotation exist now. All others are planned stubs.
-
 ```
 src/agenteval/
+├── __init__.py      # package marker
+├── py.typed         # PEP 561 marker
+├── cli.py           # Typer CLI entrypoint (run + report)
+├── loader.py        # YAML task loader → Pydantic models
+├── models.py        # Task, ToolDefinition, TurnRecord, Transcript, EvalResult
+├── runner.py        # AgentRunner: multi-turn tool loop (Anthropic + OpenAI)
+├── tools.py         # built-in toy tools: web_search, calculator, read_file
+├── judge.py         # EvalJudge: LLM-as-judge scorer
+├── dashboard.py     # run_suite(): Rich live terminal UI
+└── report.py        # generate_report(): Markdown report writer
+tasks/               # 10 example YAML tasks (math, tool-use, instruct)
+tests/
+├── conftest.py      # autouse AGENTEVAL_STUB=1 fixture
+├── test_smoke.py    # import smoke test
+├── test_loader.py   # loader + model tests
+├── test_dashboard.py# dashboard run_suite() tests
+└── test_report.py   # report generation + CLI report subcommand tests
 ├── __init__.py      # package marker            ← exists
 ├── py.typed         # PEP 561 marker            ← exists
 ├── cli.py           # Typer CLI entrypoint                        ← exists
@@ -145,6 +180,9 @@ tests/
 
 - [x] M1 — scaffold + readme
 - [x] M2 — YAML task schema + Pydantic models + loader
+- [x] M3 — agentic execution loop + built-in tools + CLI
+- [x] M4 — LLM-as-judge scorer
+- [x] M5 — Rich terminal dashboard + Markdown report generator
 - [x] M3 — agentic execution loop + built-in tools
 - [x] M4 — LLM-as-judge scorer
 - [ ] M5 — Rich terminal dashboard + Markdown report generator

@@ -21,6 +21,7 @@ agenteval = "agenteval.cli:app"
 dev = [
   "pytest>=8.0",
   "ruff>=0.4",
+  "typer[all]>=0.12,<1",
 ]
 
 [tool.hatch.build.targets.wheel]
